@@ -13,7 +13,6 @@ jobs:
       with:
         java-version: '17'
         distribution: 'temurin'
-    - uses: android-actions/setup-android@v3
     - name: Build Debug APK
       run: |
         gradle wrapper
