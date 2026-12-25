@@ -13,12 +13,13 @@ jobs:
       with:
         java-version: '17'
         distribution: 'temurin'
-    - name: Build Debug APK
+    - name: Generate Release Keystore & Build Signed APK
       run: |
+        keytool -genkey -v -keystore app/release-key.jks -keyalg RSA -keysize 2048 -validity 10000 -alias mykey -storepass password123 -keypass password123 -dname "CN=SmartAutoClicker, OU=Dev, O=Personal, L=India, S=Bihar, C=IN"
         gradle wrapper --gradle-version 8.4
         chmod +x gradlew
-        ./gradlew assembleDebug
+        ./gradlew assembleRelease
     - uses: actions/upload-artifact@v4
       with:
-        name: SmartAutoClicker-APK
-        path: app/build/outputs/apk/debug/app-debug.apk
+        name: SmartAutoClicker-Release-APK
+        path: app/build/outputs/apk/release/app-release.apk
