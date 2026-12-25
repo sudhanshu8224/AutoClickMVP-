@@ -20,30 +20,55 @@ class AutoClickService : AccessibilityService() {
         if (!prefs.getBoolean("IS_ACTIVE", true)) return
         if (System.currentTimeMillis() - lastClickTime < 2000) return
 
-        val root = rootInActiveWindow ?: return
+        val allRoots = mutableListOf<AccessibilityNodeInfo>()
+        try {
+            windows?.forEach { window ->
+                window.root?.let { allRoots.add(it) }
+            }
+        } catch (e: Exception) {
+            // Ignore
+        }
+        rootInActiveWindow?.let { allRoots.add(it) }
 
-        // Step 1: Android 14/15 Dropdown handling ("Share one app" -> "Entire screen")
-        val singleAppNode = findNodeByKeywords(root, listOf("Share one app", "एक ऐप शेयर करें"))
-        if (singleAppNode != null) {
-            tapNode(singleAppNode)
-            handler.postDelayed({
-                val freshRoot = rootInActiveWindow ?: return@postDelayed
-                val entireScreenNode = findNodeByKeywords(freshRoot, listOf("Entire screen", "पूरी स्क्रीन"))
-                if (entireScreenNode != null) tapNode(entireScreenNode)
-            }, 350)
-            return
+        if (allRoots.isEmpty()) return
+
+        // Step 1: Android 14/15 Dropdown ("Share one app" -> "Entire screen")
+        for (root in allRoots) {
+            val singleAppNode = findNodeByKeywords(root, listOf("Share one app", "एक ऐप शेयर करें", "A single app"))
+            if (singleAppNode != null) {
+                lastClickTime = System.currentTimeMillis()
+                tapNode(singleAppNode)
+                handler.postDelayed({
+                    val freshRoots = mutableListOf<AccessibilityNodeInfo>()
+                    windows?.forEach { it.root?.let { r -> freshRoots.add(r) } }
+                    rootInActiveWindow?.let { freshRoots.add(it) }
+
+                    for (fr in freshRoots) {
+                        val entireScreenNode = findNodeByKeywords(fr, listOf("Entire screen", "पूरी स्क्रीन"))
+                        if (entireScreenNode != null) {
+                            tapNode(entireScreenNode)
+                            break
+                        }
+                    }
+                }, 400)
+                return
+            }
         }
 
         // Step 2: Target Button Detection & Tap
-        val rawKeywords = prefs.getString("KEYWORDS", "Start now, Allow, Start, Accept, Share") ?: ""
+        val defaultKeywords = "Start now, Allow, Start, Accept, Share, Start recording, Start casting, Share screen, अभी शुरू करें, अनुमति दें, शुरू करें"
+        val rawKeywords = prefs.getString("KEYWORDS", defaultKeywords) ?: ""
         val keywordList = rawKeywords.split(",").map { it.trim() }.filter { it.isNotEmpty() }
 
-        val targetNode = findNodeByKeywords(root, keywordList)
-        if (targetNode != null) {
-            lastClickTime = System.currentTimeMillis()
-            handler.postDelayed({
-                tapNode(targetNode)
-            }, 250)
+        for (root in allRoots) {
+            val targetNode = findNodeByKeywords(root, keywordList)
+            if (targetNode != null) {
+                lastClickTime = System.currentTimeMillis()
+                handler.postDelayed({
+                    tapNode(targetNode)
+                }, 300)
+                break
+            }
         }
     }
 
